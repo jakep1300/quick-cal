@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cal">
+<meta name="theme-color" content="#1f6feb">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Cal</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 18px -apple-system, system-ui, sans-serif;
+         padding: calc(env(safe-area-inset-top) + 24px) 20px 20px; }
+  textarea, input { width: 100%; box-sizing: border-box; font: inherit; padding: 14px;
+         border-radius: 12px; border: 1px solid #8884; background: transparent; color: inherit; }
+  textarea { height: 110px; resize: none; }
+  button { width: 100%; margin-top: 12px; padding: 14px; font: inherit; font-weight: 600;
+         border: 0; border-radius: 12px; background: #1f6feb; color: #fff; }
+  button:disabled { opacity: .5; }
+  #msg { margin-top: 16px; min-height: 1.4em; }
+  .err { color: #e5484d; }
+  #setup input { margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="main">
+  <textarea id="text" placeholder="Dinner with Sam Friday 7pm" autofocus></textarea>
+  <button id="add">Add</button>
+  <div id="msg"></div>
+</div>
+
+<div id="setup" hidden>
+  <div>One-time setup</div>
+  <input id="url" placeholder="Script URL" autocapitalize="off" autocorrect="off">
+  <input id="key" placeholder="Key" autocapitalize="off" autocorrect="off">
+  <button id="save">Save</button>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cfg = () => ({ url: localStorage.getItem('url'), key: localStorage.getItem('key') });
+
+function show() {
+  const c = cfg();
+  $('setup').hidden = !!(c.url && c.key);
+  $('main').hidden = !(c.url && c.key);
+}
+
+$('save').onclick = () => {
+  localStorage.setItem('url', $('url').value.trim());
+  localStorage.setItem('key', $('key').value.trim());
+  show();
+};
+
+$('add').onclick = async () => {
+  const text = $('text').value.trim();
+  if (!text) return;
+  const msg = $('msg');
+  $('add').disabled = true; msg.className = ''; msg.textContent = 'Adding…';
+  try {
+    const c = cfg();
+    const r = await fetch(c.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ key: c.key, text })
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'failed');
+    msg.textContent = '✓ ' + d.title + ', ' + d.when;
+    $('text').value = '';
+  } catch (e) {
+    msg.className = 'err'; msg.textContent = 'Not added: ' + e.message;
+  }
+  $('add').disabled = false;
+};
+
+// Long-press the button area isn't needed; to redo setup, add #reset to the URL once.
+if (location.hash === '#reset') { localStorage.clear(); history.replaceState(null, '', location.pathname); }
+show();
+</script>
+</body>
+</html>
